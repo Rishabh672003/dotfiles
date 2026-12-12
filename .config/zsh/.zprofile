@@ -1,5 +1,5 @@
 export EDITOR="nvim"
-export BROWSER="firefox"
+export BROWSER="zen-browser"
 export VIDEO="mpv"
 export DIFFPROG="nvim -d"
 export XDG_CONFIG_HOME=$HOME/.config

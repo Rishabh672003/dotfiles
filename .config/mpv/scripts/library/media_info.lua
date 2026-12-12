@@ -69,15 +69,31 @@ local PROBE_FIELDS = 'format=duration'
     .. ':stream_tags=language,title'
     .. ':stream_disposition=default,forced,attached_pic'
 
--- ffprobe's JSON for the file, or 'pending' (redraws when done) or 'failed'
-function media_info.probe(path)
-    if probes[path] ~= nil then return probes[path] end
+local waiting = {} -- path -> functions to call when its probe finishes
+
+-- ffprobe's JSON for the file, or 'pending' (redraws when done) or 'failed'.
+-- on_done(json or 'failed'), if given, runs once the result is known (right away if it is).
+function media_info.probe(path, on_done)
+    local known = probes[path]
+    if known ~= nil and known ~= 'pending' then
+        if on_done then on_done(known) end
+        return known
+    end
+    if on_done then
+        waiting[path] = waiting[path] or {}
+        table.insert(waiting[path], on_done)
+    end
+    if known == 'pending' then return known end
+
     probes[path] = 'pending'
     local command = { name = 'subprocess', playback_only = false, capture_stdout = true,
         args = { 'ffprobe', '-v', 'error', '-of', 'json', '-show_entries', PROBE_FIELDS, path } }
     mp.command_native_async(command, function(ok, result)
         local json = ok and result.status == 0 and utils.parse_json(result.stdout or '')
         probes[path] = json or 'failed'
+        local callbacks = waiting[path] or {}
+        waiting[path] = nil
+        for _, fn in ipairs(callbacks) do fn(probes[path]) end
         app.render()
     end)
     return 'pending'
@@ -115,7 +131,12 @@ local function track_row(stream)
     }
 end
 
--- Subtitle files beside the video that start with its name ("Movie.en.srt")
+-- "english" -> "English", so full names in file names are recognised too
+local LANGUAGE_NAMES = {}
+for _, name in pairs(LANGUAGES) do LANGUAGE_NAMES[name:lower()] = name end
+
+-- Subtitle files beside the video that start with its name: "Movie.en.srt",
+-- "Movie.english.srt", "Movie.indonesian-forced.srt", or just "Movie.srt"
 local function subtitle_files(path)
     local rows = {}
     local dir, stem = path:match('^(.*)/([^/]+)%.[^./]+$')
@@ -123,9 +144,10 @@ local function subtitle_files(path)
     for _, name in ipairs(fs.natural_sort(utils.readdir(dir, 'files') or {})) do
         local ext = name:match('%.([^.]+)$')
         if ext and SUBTITLE_EXTS[ext:lower()] and name:sub(1, #stem) == stem then
-            local lang = name:sub(#stem + 2):match('^(%a%a%a?)%.')
+            local word = (name:sub(#stem + 2):match('^(%a+)') or ''):lower()
+            local lang = LANGUAGES[word] and word or nil
             rows[#rows + 1] = {
-                label = lang and LANGUAGES[lang:lower()] or 'External',
+                label = LANGUAGES[word] or LANGUAGE_NAMES[word] or 'External',
                 lang = lang,
                 meta = ext:upper() .. ' · external',
                 file = utils.join_path(dir, name),

@@ -26,7 +26,7 @@
    "theme": {
       "dark": {
          "name": "catppuccin-mocha",
-         "icon_theme": "Breeze Dark"
+         "icon_theme": "Adwaita"
       }
    },
    "launcher_window": {
@@ -60,6 +60,19 @@
             "showZai": false
          }
       },
+      "ai": {
+         "preferences": {
+            "providers": {
+               "claude-code": {
+                  "type": "claude-code",
+                  "fields": {}
+               }
+            },
+            "defaultModel": "claude-code:opus",
+            "instructions": "",
+            "enableTools": true
+         }
+      },
       "applications": {
          "preferences": {
             "paths": [
@@ -70,7 +83,13 @@
       },
       "clipboard": {
          "preferences": {
-            "monitoring": true
+            "monitoring": true,
+            "ignorePasswords": false,
+            "preserveTagged": true,
+            "ignoredApps": [],
+            "evictionThreshold": "never",
+            "eraseOnStartup": false,
+            "imageTaggingModel": "none"
          }
       },
       "files": {

@@ -57,12 +57,10 @@ hl.bind("SUPER + G", hl.dsp.exec_cmd("evince"))
 hl.bind("SUPER + SHIFT + G", hl.dsp.exec_cmd("foliate"))
 hl.bind("SUPER + C", hl.dsp.exec_cmd("qalculate-gtk"))
 
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("pkill wlogout || wlogout"))
-hl.bind("SUPER + E", hl.dsp.exec_cmd("nemo"))
+hl.bind("SUPER + E", hl.dsp.exec_cmd("luciole"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("vellum toggle"))
-hl.bind("SUPER + W", hl.dsp.exec_cmd("firefox"))
+hl.bind("SUPER + W", hl.dsp.exec_cmd("zen-browser"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("firefox --private-window"))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("pavucontrol"))
 
 -- -----------------------------------------------------------
@@ -130,5 +128,3 @@ hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e+1" }))
 -- -----------------------------------------------------------
 hl.bind("SUPER + B", hl.dsp.group.toggle())
 hl.bind("SUPER + TAB", hl.dsp.group.next())
-
-hl.bind("SUPER + T", hl.dsp.exec_cmd("stash"))

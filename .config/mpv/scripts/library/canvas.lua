@@ -52,7 +52,8 @@ function canvas.new(px_w, px_h)
         h = canvas.HEIGHT,
         scale_x = px_w / width,  -- pixels per unit
         scale_y = px_h / canvas.HEIGHT,
-        cover_x = math.huge,     -- thumbnails are cut off here (see Canvas:poster)
+        cover_x = math.huge,     -- thumbnails are cut off right of here
+        cover_y = math.huge,     -- and below here (see Canvas:poster)
         events = {},
         click_areas = {},
         next_overlay_id = 0,
@@ -84,16 +85,40 @@ end
 --   align   one of the ANCHOR names, default 'top-left'
 --   bold
 --   clip    cut the text off this many units right of x
+-- Text is also cut off below self.cover_y.
 function Canvas:text(x, y, str, style)
     style = style or {}
     local size = style.size or 15
     local clip = ''
-    if style.clip then
-        clip = ('\\clip(%.0f,%.0f,%.0f,%.0f)'):format(x, y - size, x + style.clip, y + size * 2)
+    if style.clip or self.cover_y < math.huge then
+        local left, right = 0, self.w
+        if style.clip then left, right = x, x + style.clip end
+        clip = ('\\clip(%.0f,%.0f,%.0f,%.0f)'):format(left, y - size, right, math.min(y + size * 2, self.cover_y))
     end
     self:add(('{\\an%d\\pos(%.2f,%.2f)\\fs%.2f\\b%d\\bord0\\shad0\\1c&H%s&%s}%s'):format(
         ANCHOR[style.align or 'top-left'], x, y, size, style.bold and 1 or 0,
         ass_color(style.color or C.text), clip, ass_escape(str)))
+end
+
+-- How many whole rows of row_h fit in height, and how far down to draw. When there are
+-- more rows than fit, the next one shows about half, cut off, so it's clear there's more.
+function canvas.rows_with_peek(height, row_h, count)
+    local rows = math.floor(height / row_h)
+    if count <= rows then return math.max(1, rows), height end
+    local peek = (height - rows * row_h) / row_h
+    -- 0.35–0.45 of a row cuts through a list row's text, so it reads as cut off
+    if peek < 0.35 then rows, peek = rows - 1, 0.45 end
+    rows = math.max(1, rows)
+    return rows, rows * row_h + math.min(peek, 0.45) * row_h
+end
+
+-- A thin scroll bar from (x, y), h tall, when only `shown` of `total` rows fit;
+-- `first` is how many rows are scrolled past
+function Canvas:scrollbar(x, y, h, shown, total, first)
+    if total <= shown then return end
+    self:box(x, y, 4, h, C.field)
+    local thumb_h = math.max(24, h * shown / total)
+    self:box(x, y + (h - thumb_h) * first / (total - shown), 4, thumb_h, C.muted)
 end
 
 -- Run fn when the rectangle is clicked. Areas added later sit on top.
@@ -153,12 +178,17 @@ function Canvas:poster(title, x, y, w, h)
     local pw, ph = math.floor(w * self.scale_x), math.floor(h * self.scale_y)
     x, y, w, h = px / self.scale_x, py / self.scale_y, pw / self.scale_x, ph / self.scale_y
 
-    local color = TILE_COLORS[tonumber(fs.hash(title.path):sub(1, 6), 16) % #TILE_COLORS + 1]
-    self:box(x, y, w, h, color)
-    self:text(x + w / 2, y + h / 2, first_letter(title.name), { size = 40, align = 'center', bold = true, color = 'ffffff' })
-
     local visible_w = math.min(pw, math.floor(self.cover_x * self.scale_x) - px)
-    posters.show(self.next_overlay_id, title, px, py, pw, ph, visible_w)
+    local visible_h = math.min(ph, math.floor(self.cover_y * self.scale_y) - py)
+    if visible_h <= 0 then return end
+
+    local color = TILE_COLORS[tonumber(fs.hash(title.path):sub(1, 6), 16) % #TILE_COLORS + 1]
+    self:box(x, y, w, visible_h / self.scale_y, color)
+    if visible_h == ph then
+        self:text(x + w / 2, y + h / 2, first_letter(title.name), { size = 40, align = 'center', bold = true, color = 'ffffff' })
+    end
+
+    posters.show(self.next_overlay_id, title, px, py, pw, ph, visible_w, visible_h)
     self.next_overlay_id = self.next_overlay_id + 1
 end
 

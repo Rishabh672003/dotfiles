@@ -36,6 +36,18 @@ hl.window_rule({
 	pin = true,
 })
 
+-- Zen's "Little Zen" popup (links opened from other apps), its Settings window and site popups
+-- such as "Sign in with Google" and Page Info ("Zen Popup", set by the local Sine mod zen-popup-title); their
+-- titles change with the page, so match the title each opens with.
+hl.window_rule({
+	match = { class = "^(zen)$", initial_title = "^(Little Zen|Settings|Zen Popup)$" },
+	float = true,
+	size = "1536 864",
+	center = true,
+	suppress_event = "maximize",
+})
+hl.window_rule({ match = { class = "^(zen)$", initial_title = "^$" }, suppress_event = "maximize" })
+
 hl.window_rule({ match = { class = "^(discord)$", title = "^(Discord Updater)$" }, float = true })
 
 hl.window_rule({ match = { title = "^(Show Me The Key)$" }, float = true })
@@ -48,7 +60,7 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	match = { title = "^(Picture-in-Picture|Firefox|Picture in picture)$" },
+	match = { title = "^(Picture-in-Picture|Picture in picture)$" },
 	float = true,
 	size = "640 376",
 	move = "1261 55",
@@ -63,6 +75,7 @@ hl.window_rule({
 
 hl.window_rule({ match = { class = "^(DesktopEditors)$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(Local)$", title = "negative:^Local$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^(vicinae)$", initial_title = "^Vicinae Notes.*" }, float = true, size = "971 675", center = true })
 
 -- Chrome extension popouts open with initial title "_crx_<extension id>" (PWAs don't)
 hl.window_rule({ match = { initial_title = "^(_crx_.*)$" }, float = true, center = true })
@@ -75,3 +88,5 @@ hl.window_rule({
 	center = true,
 	focus_on_activate = true,
 })
+
+hl.window_rule({ match = { class = "com.wayle.settings" }, float = true, size = "1464 927", center = true })

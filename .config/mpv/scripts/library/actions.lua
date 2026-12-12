@@ -64,6 +64,42 @@ function actions.move(dx, dy)
     end
 end
 
+--[[ a folder viewed as a library: a temporary tab before Files, gone when the library closes ]]
+
+local function temporary_tab()
+    for i, section in ipairs(app.sections) do
+        if section.dir then return i end
+    end
+end
+
+local function close_temporary_tab()
+    local i = temporary_tab()
+    if i then table.remove(app.sections, i) end
+end
+
+local function show_folder_as_library(dir)
+    close_temporary_tab()
+    table.insert(app.sections, #app.sections, catalog.folder_section(dir)) -- before Files
+    local ui = app.ui
+    ui.view, ui.sec, ui.sel, ui.top, ui.search = 'grid', #app.sections - 1, 1, 0, ''
+end
+
+-- v in the Files tab: the selected folder (or the one shown) as a library tab
+function actions.view_as_library()
+    if not nav.in_files_tab() or not app.ui.folder then return end
+    local entry = nav.selected()
+    show_folder_as_library(entry and entry.is_dir and entry.path or app.ui.folder)
+end
+
+-- Backspace / Esc on that tab: close it and go back to the Files tab
+local function leave_temporary_tab()
+    if app.ui.view ~= 'grid' or not nav.section().dir then return false end
+    close_temporary_tab()
+    app.ui.sec, app.ui.sel, app.ui.top, app.ui.search = #app.sections, 1, 0, ''
+    if app.ui.folder then nav.open_folder(app.ui.folder) end -- the folder that was being browsed
+    return true
+end
+
 -- Backspace: back out of the detail view, the search, then the folder; else close
 function actions.back()
     local ui = app.ui
@@ -71,6 +107,8 @@ function actions.back()
         ui.view = 'grid'
     elseif ui.search ~= '' then
         ui.search = ''
+    elseif leave_temporary_tab() then
+        return
     elseif nav.in_files_tab() then
         nav.up_folder()
     else
@@ -82,15 +120,16 @@ end
 function actions.escape()
     if app.ui.view == 'detail' then
         app.ui.view = 'grid'
-    else
+    elseif not leave_temporary_tab() then
         app.close()
     end
 end
 
 -- Tab
-function actions.next_tab()
+-- Tab / Shift+Tab (step = -1)
+function actions.next_tab(step)
     local ui = app.ui
-    if ui.view == 'grid' then ui.sec, ui.sel, ui.top = ui.sec % #app.sections + 1, 1, 0 end
+    if ui.view == 'grid' then ui.sec, ui.sel, ui.top = (ui.sec - 1 + (step or 1)) % #app.sections + 1, 1, 0 end
 end
 
 function actions.show_tab(i)
@@ -155,6 +194,15 @@ function actions.cancel_search()
     app.ui.searching, app.ui.search, app.ui.sel = false, '', 1
 end
 
+-- s: next order for the library tabs, keeping the selected title selected
+function actions.next_order()
+    local section = nav.section()
+    if app.ui.view ~= 'grid' or not section or section.resume or section.browse then return end
+    local selected = nav.selected()
+    catalog.next_order(app.sections)
+    app.ui.sel = fs.index_of(nav.items(), selected) or 1
+end
+
 --[[ refresh ]]
 
 -- The title with this path in the current tab, if it's still there
@@ -170,7 +218,9 @@ function actions.refresh()
     local tab_name = nav.section() and nav.section().name
     local open_title_path = ui.view == 'detail' and ui.title.path
 
+    local temporary = app.sections[temporary_tab() or 0]
     app.sections = catalog.scan()
+    if temporary then table.insert(app.sections, #app.sections, catalog.folder_section(temporary.dir)) end
     ui.sec = 1
     for i, section in ipairs(app.sections) do
         if section.name == tab_name then ui.sec = i end

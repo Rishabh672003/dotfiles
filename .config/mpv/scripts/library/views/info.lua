@@ -300,7 +300,7 @@ function info.draw(c)
     c:text(x + w / 2, button_y + 22, label, { align = 'center', bold = true, color = C.background })
     c:on_click(x, button_y, w, 44, play)
     c:text(x, c.h - 48, hints, { size = 12, align = 'left', color = C.muted, clip = w })
-    c:text(x, c.h - 26, 'c copy path     o open folder     i close', { size = 12, align = 'left', color = C.muted, clip = w })
+    c:text(x, c.h - 26, 'c copy     o open folder     i close', { size = 12, align = 'left', color = C.muted, clip = w })
 end
 
 --[[ keys while the panel is open (on top of the library's own) ]]
@@ -313,14 +313,60 @@ local function play_selection()
     if app.ui.info_play then app.ui.info_play() end
 end
 
-local function copy_path()
+local function copy_text(text)
+    if not mp.set_property('clipboard/text', text) then
+        mp.command_native_async({ name = 'subprocess', args = { 'wl-copy', text }, playback_only = false }, function() end)
+    end
+    mp.osd_message('Copied: ' .. text)
+end
+
+local WINDOWS_DRIVE = '^/mnt/windows/'
+local ENGLISH_SUBS_MARK = '󱍧'
+
+-- A movie: a title directly inside a library folder named "Movies"
+local function movie_of(target)
+    local title = target.title
+    if title and (fs.parent(title.path) or ''):match('/[Mm]ovies$') then return title end
+end
+
+-- 8.8 GiB -> "8.8 Gi", 700 MiB -> "700 Mi"
+local function short_size(bytes)
+    if not bytes then return '?' end
+    if bytes >= 2 ^ 30 then return ('%.1f Gi'):format(bytes / 2 ^ 30) end
+    return ('%.0f Mi'):format(bytes / 2 ^ 20)
+end
+
+-- "Resurrection (W) (2:39:52) (8.8 Gi) 󱍧": W when it's on the Windows drive,
+-- the mark when it has English subtitles (inside the file or a .en.srt beside it)
+local function movie_snippet(title, probe)
+    local file = title.files[1] -- sample clips are sorted last
+    local parts = { (title.name:gsub('%s*%(%d%d%d%d%)$', '')) }
+    if file:match(WINDOWS_DRIVE) then parts[#parts + 1] = '(W)' end
+    if type(probe) == 'table' and probe.format and probe.format.duration then
+        parts[#parts + 1] = '(' .. media_info.human_time(probe.format.duration) .. ')'
+    end
+    parts[#parts + 1] = '(' .. short_size(media_info.size_of(file)) .. ')'
+    if type(probe) == 'table' then
+        local _, _, subs = media_info.tracks(file, probe)
+        for _, row in ipairs(subs) do
+            -- an .srt beside the movie with no language in its name is usually English
+            local unlabelled_srt = row.label == 'External' and row.file:lower():match('%.srt$')
+            if row.label == 'English' or unlabelled_srt then
+                parts[#parts + 1] = ENGLISH_SUBS_MARK
+                break
+            end
+        end
+    end
+    return table.concat(parts, ' ')
+end
+
+-- c: a movie's snippet; anything else's path
+function info.copy()
     local target = info.target()
     if not target then return end
-    local path = target_path(target)
-    if not mp.set_property('clipboard/text', path) then
-        mp.command_native_async({ name = 'subprocess', args = { 'wl-copy', path }, playback_only = false }, function() end)
-    end
-    mp.osd_message('Copied: ' .. path)
+    local movie = movie_of(target)
+    if not movie then return copy_text(target_path(target)) end
+    media_info.probe(movie.files[1], function(probe) copy_text(movie_snippet(movie, probe)) end)
 end
 
 -- A file's folder, or the folder itself
@@ -340,7 +386,7 @@ info.keys = {
     KP_ENTER = play_selection,
     a = function() cycle_track('audio') end,
     s = function() cycle_track('sub') end,
-    c = copy_path,
+    c = info.copy,
     o = open_in_file_manager,
 }
 

@@ -74,6 +74,8 @@ local navigation_keys = {
     WHEEL_DOWN = function() actions.move(0, 1) end,
     MBTN_LEFT = click,
     MBTN_LEFT_DBL = do_nothing,
+    MBTN_RIGHT = do_nothing, -- else pause / context menu (input.conf) fire behind the library
+    MBTN_MID = do_nothing,
 }
 
 -- When not typing a search
@@ -86,10 +88,14 @@ local library_keys = {
     KP_ENTER = actions.activate,
     BS = actions.back,
     ESC = actions.escape,
-    TAB = actions.next_tab,
+    TAB = function() actions.next_tab(1) end, -- not actions.next_tab directly: the handler gets key args
+    ['Shift+TAB'] = function() actions.next_tab(-1) end,
     ['/'] = actions.start_search,
     p = actions.play_all,
     r = actions.resume,
+    s = actions.next_order,
+    v = actions.view_as_library,
+    c = info.copy,
     i = function() app.ui.info = true end,
     ['Shift+ENTER'] = actions.append,
     ['~'] = actions.go_home,

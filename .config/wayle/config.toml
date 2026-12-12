@@ -14,3 +14,7 @@ on-action = "sleep 0.3; pgrep -x wlsunset >/dev/null && echo '{\"alt\":\"on\"}' 
 
 [modules.notifications]
 popup-duration = 8000
+
+[modules.systray]
+priority = ["qBittorrent", "kcd-indicator", "*discord*"]
+reverse-order = true

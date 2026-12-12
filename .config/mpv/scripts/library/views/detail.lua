@@ -63,19 +63,30 @@ local function draw_episode(c, i, file, x, y, w, last_index)
         align = 'left', color = watched and C.dim or C.text, clip = w - (is_last and 180 or 76),
     })
     if is_last then c:text(x + w - 16, middle, 'last played', { size = 13, align = 'right', color = C.accent }) end
-    c:on_click(x, y, w, ROW_H, function() actions.click_item(i) end)
+    c:on_click(x, y, w, math.min(ROW_H, c.cover_y - y), function() actions.click_item(i) end)
 end
 
 local function draw_episodes(c, title, last, x)
     local ui = app.ui
     local w = c.w - x - 32
     c:text(x, 50, 'EPISODES', { size = 13, align = 'left', color = C.muted })
-    local rows = math.max(1, math.floor((c.h - TOP - 40) / ROW_H))
+    local bottom = c.h - 52 -- above the key hints
+    local count = #title.files
+    local rows, visible_h = canvas.rows_with_peek(bottom - TOP, ROW_H, count)
     scroll_to_selection(rows)
+    if count > rows then
+        local shown = ('%d–%d of %d'):format(ui.ep_top + 1, math.min(count, ui.ep_top + rows), count)
+        c:text(x + w, 50, shown, { size = 13, align = 'right', color = C.muted })
+    end
+    c:scrollbar(c.w - 18, TOP, bottom - TOP, rows, count, ui.ep_top)
+
+    -- one more row than fits, cut off at the bottom, so it's clear the list goes on
     local last_index = last and fs.index_of(title.files, last)
-    for i = ui.ep_top + 1, math.min(#title.files, ui.ep_top + rows) do
+    c.cover_y = TOP + visible_h
+    for i = ui.ep_top + 1, math.min(count, ui.ep_top + rows + 1) do
         draw_episode(c, i, title.files[i], x, TOP + (i - 1 - ui.ep_top) * ROW_H, w, last_index)
     end
+    c.cover_y = math.huge
 end
 
 function detail.draw(c)

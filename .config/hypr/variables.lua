@@ -29,11 +29,11 @@ hl.config({
         float_switch_override_focus = true,
         sensitivity = 0.1,
         touchpad = {
-            disable_while_typing = 1,
-            natural_scroll = 1,
-            clickfinger_behavior = 1,
-            middle_button_emulation = 1,
-            tap_to_click = 1,
+            disable_while_typing = true,
+            natural_scroll = true,
+            clickfinger_behavior = true,
+            middle_button_emulation = true,
+            tap_to_click = true,
         },
     },
     -- Dwindle and master belong inside hl.config, not as separate functions

@@ -7,8 +7,23 @@ local fs = {}
 local media_exts = {}
 for ext in app.opts.exts:gmatch('[^,%s]+') do media_exts[ext:lower()] = true end
 
-function fs.is_media(name)
+-- Suffixes that download programs add to unfinished files: qBittorrent (option "Append
+-- .!qB extension to incomplete files"), Transmission and Firefox (.part), Chrome
+local INCOMPLETE = { ['!qb'] = true, part = true, crdownload = true }
+
+-- True for a file that is still downloading, e.g. "Movie.mkv.!qB"
+function fs.is_incomplete(name)
     local ext = name:match('%.([^.]+)$')
+    return ext ~= nil and INCOMPLETE[ext:lower()] == true
+end
+
+-- "Movie.mkv.!qB" -> "Movie.mkv"
+local function without_incomplete(name)
+    return fs.is_incomplete(name) and name:gsub('%.[^.]+$', '') or name
+end
+
+function fs.is_media(name)
+    local ext = without_incomplete(name):match('%.([^.]+)$')
     return ext ~= nil and media_exts[ext:lower()] == true
 end
 
@@ -84,7 +99,7 @@ end
 
 -- "/a/b/Movie.mkv" -> "Movie"
 function fs.basename(path)
-    return ((path:match('([^/]+)$') or path):gsub('%.[^.]+$', ''))
+    return (without_incomplete(path:match('([^/]+)$') or path):gsub('%.[^.]+$', ''))
 end
 
 -- "/a/b/Movie.mkv" -> "/a/b"

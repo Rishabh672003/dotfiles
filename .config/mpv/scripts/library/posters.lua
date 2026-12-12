@@ -1,4 +1,5 @@
--- Title thumbnails. ffmpeg grabs one frame (or scales the folder's poster.jpg) into a raw
+-- Title thumbnails. ffmpeg takes the file's built-in thumbnail or grabs one frame (or scales
+-- the folder's poster.jpg) into a raw
 -- BGRA file in the cache, which mpv's overlay-add can show as-is.
 local mp = require 'mp'
 local utils = require 'mp.utils'
@@ -30,15 +31,20 @@ local function source_of(title)
     return title.files[1], false
 end
 
+-- seek: seconds to grab a frame at, false for the first frame, or 'cover' for the
+-- file's built-in thumbnail (fails when it has none)
 local function ffmpeg_command(src, seek, out)
     local args = { 'ffmpeg', '-v', 'error', '-y', '-nostdin' }
-    if seek then
-        args[#args + 1] = '-ss'
-        args[#args + 1] = seek
+    if seek and seek ~= 'cover' then
+        -- keyframes only: some files (open-GOP h264) decode the first frame after a seek
+        -- with blocky corruption
+        for _, arg in ipairs({ '-skip_frame', 'nokey', '-ss', seek }) do args[#args + 1] = arg end
     end
     local fill = ('scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,format=bgra')
         :format(WIDTH, HEIGHT, WIDTH, HEIGHT)
-    for _, arg in ipairs({ '-i', src, '-frames:v', '1', '-vf', fill, '-f', 'rawvideo', out }) do
+    local map = seek == 'cover' and { '-map', '0:disp:attached_pic' } or {}
+    for _, arg in ipairs({ '-i', src, unpack(map) }) do args[#args + 1] = arg end
+    for _, arg in ipairs({ '-frames:v', '1', '-vf', fill, '-f', 'rawvideo', out }) do
         args[#args + 1] = arg
     end
     return { name = 'subprocess', args = args, playback_only = false, capture_stderr = true }
@@ -50,8 +56,9 @@ local function make(title)
     local out = cache_file(title)
     local tmp = out .. '.tmp'
     local src, is_image = source_of(title)
-    -- 5 minutes in skips intros; shorter clips fall back to 30 s, then the first frame
-    local seeks = is_image and { false } or { '300', '30', false }
+    -- the file's built-in thumbnail; else 5 minutes in skips intros; shorter clips fall
+    -- back to 30 s, then the first frame
+    local seeks = is_image and { false } or { 'cover', '300', '30', false }
 
     local function attempt(i)
         mp.command_native_async(ffmpeg_command(src, seeks[i], tmp), function()
@@ -106,15 +113,23 @@ local shown, shown_this_frame = {}, {}
 
 -- Show the title's thumbnail in the pixel rectangle x, y, w, h, cut off after visible_w
 -- pixels. Does nothing while the thumbnail is still being made.
-function posters.show(id, title, x, y, w, h, visible_w)
-    if id >= MAX_OVERLAYS or visible_w <= 0 or not ready(title) then return end
-    -- to cut off the right side, read fewer source columns (same row stride) and scale them the same
+function posters.show(id, title, x, y, w, h, visible_w, visible_h)
+    visible_h = visible_h or h
+    if id >= MAX_OVERLAYS or visible_w <= 0 or visible_h <= 0 or not ready(title) then return end
+    -- to cut off the right or bottom, read fewer source columns / rows (same row stride)
+    -- and scale them the same
     local src_w, dst_w = WIDTH, w
     if visible_w < w then
         src_w = math.floor(WIDTH * visible_w / w)
         dst_w = math.floor(src_w * w / WIDTH)
     end
-    mp.command_native({ 'overlay-add', id, x, y, cache_file(title), 0, 'bgra', src_w, HEIGHT, WIDTH * 4, dst_w, h })
+    local src_h, dst_h = HEIGHT, h
+    if visible_h < h then
+        src_h = math.floor(HEIGHT * visible_h / h)
+        dst_h = math.floor(src_h * h / HEIGHT)
+    end
+    if src_w <= 0 or src_h <= 0 then return end
+    mp.command_native({ 'overlay-add', id, x, y, cache_file(title), 0, 'bgra', src_w, src_h, WIDTH * 4, dst_w, dst_h })
     shown_this_frame[id] = true
 end
 
